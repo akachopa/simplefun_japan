@@ -1,0 +1,12 @@
+{
+  "name": "Simple Fun Japanese",
+  "short_name": "Simple Fun",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f3ee",
+  "theme_color": "#c2413b",
+  "lang": "id",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
