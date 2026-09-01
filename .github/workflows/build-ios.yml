@@ -1,0 +1,71 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build iOS Simulator app
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SimpleFunJapanese.xcodeproj \
+            -scheme SimpleFunJapanese \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath build-simulator \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build unsigned iPhone app
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SimpleFunJapanese.xcodeproj \
+            -scheme SimpleFunJapanese \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/SimpleFunJapanese.app Payload/
+          /usr/bin/zip -qry SimpleFun-Japanese-iOS-v1.0.0-unsigned.ipa Payload
+
+      - name: Upload iOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleFun-Japanese-iOS
+          path: |
+            ios/SimpleFun-Japanese-iOS-v1.0.0-unsigned.ipa
+            ios/build-simulator/Build/Products/Release-iphonesimulator/SimpleFunJapanese.app
+          retention-days: 90
