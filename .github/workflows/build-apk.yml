@@ -1,0 +1,63 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build installable APK
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Prepare APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/SimpleFun-Japanese-v1.0.0.apk
+          sha256sum dist/SimpleFun-Japanese-v1.0.0.apk > dist/SimpleFun-Japanese-v1.0.0.apk.sha256
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleFun-Japanese-APK
+          path: dist/*
+          retention-days: 90
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 dist/SimpleFun-Japanese-v1.0.0.apk dist/SimpleFun-Japanese-v1.0.0.apk.sha256 --clobber
+          else
+            gh release create v1.0.0 dist/SimpleFun-Japanese-v1.0.0.apk dist/SimpleFun-Japanese-v1.0.0.apk.sha256 \
+              --title "Simple Fun Japanese Android v1.0.0" \
+              --notes "Installable Android WebView app for https://japan.simplefun.id/. Includes login persistence, file upload, audio/microphone/camera permission handling, downloads, back navigation, and external-link handling."
+          fi
